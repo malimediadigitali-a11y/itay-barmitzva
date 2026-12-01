@@ -493,10 +493,13 @@
       btn.disabled = true;
       btn.textContent = "שולח...";
 
+      const ac = new AbortController();
+      const timer = setTimeout(() => ac.abort(), 20000);
       try {
         await fetch(SCRIPT_URL, {
           method: "POST",
           mode: "no-cors",
+          signal: ac.signal,
           body: new URLSearchParams({
             name, phone, blessing,
             status: isComing ? "מגיע" : "לא מגיע",
@@ -504,11 +507,13 @@
           })
         });
       } catch (ex) {
+        clearTimeout(timer);
         btn.disabled = false;
         btn.textContent = "שליחת אישור הגעה";
         err.textContent = "השליחה לא הצליחה, בדקו חיבור לאינטרנט ונסו שוב.";
         return;
       }
+      clearTimeout(timer);
 
       btn.disabled = false;
       btn.textContent = "שליחת אישור הגעה";
