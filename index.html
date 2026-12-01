@@ -479,7 +479,7 @@
       document.getElementById("guest-count").textContent = guestCount;
     }
 
-    async function handleSubmit(e) {
+    function handleSubmit(e) {
       e.preventDefault();
       const name = document.getElementById("guest-name").value.trim();
       const phone = document.getElementById("guest-phone").value.trim();
@@ -490,33 +490,28 @@
       const btn = document.getElementById("submit-btn");
       const err = document.getElementById("form-error");
       err.textContent = "";
-      btn.disabled = true;
-      btn.textContent = "שולח...";
 
-      const ac = new AbortController();
-      const timer = setTimeout(() => ac.abort(), 20000);
-      try {
-        await fetch(SCRIPT_URL, {
-          method: "POST",
-          mode: "no-cors",
-          signal: ac.signal,
-          body: new URLSearchParams({
-            name, phone, blessing,
-            status: isComing ? "מגיע" : "לא מגיע",
-            count: isComing ? String(guestCount) : "0"
-          })
-        });
-      } catch (ex) {
-        clearTimeout(timer);
-        btn.disabled = false;
-        btn.textContent = "שליחת אישור הגעה";
+      const payload = new URLSearchParams({
+        name, phone, blessing,
+        status: isComing ? "מגיע" : "לא מגיע",
+        count: isComing ? String(guestCount) : "0"
+      });
+
+      // The spreadsheet can take a while to save, so hand the RSVP to the
+      // browser to deliver in the background (it keeps sending even if the page is closed).
+      let queued = false;
+      try { queued = navigator.sendBeacon && navigator.sendBeacon(SCRIPT_URL, payload); } catch (ex) { queued = false; }
+      if (!queued) {
+        try {
+          fetch(SCRIPT_URL, { method: "POST", mode: "no-cors", keepalive: true, body: payload }).catch(() => {});
+          queued = true;
+        } catch (ex) { queued = false; }
+      }
+      if (!queued) {
         err.textContent = "השליחה לא הצליחה, בדקו חיבור לאינטרנט ונסו שוב.";
         return;
       }
-      clearTimeout(timer);
 
-      btn.disabled = false;
-      btn.textContent = "שליחת אישור הגעה";
       document.getElementById("thank-you-title").textContent = isComing ? "תודה רבה, נתראה בשמחה! 🎉" : "תודה על העדכון 💛";
       document.getElementById("thank-you-summary").textContent = isComing
         ? `האישור של ${name} (${guestCount} ${guestCount === 1 ? "אדם" : "אנשים"}) התקבל. מחכים לראותכם ב-24.12!`
