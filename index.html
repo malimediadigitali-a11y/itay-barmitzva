@@ -20,7 +20,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Frank+Ruhl+Libre:wght@500;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap" rel="stylesheet" />
 
   <style>
     :root {
@@ -65,7 +65,7 @@
       position: absolute;
       top: 8px;
       right: 14px;
-      font-family: 'Frank Ruhl Libre', serif;
+      font-family: 'Assistant', sans-serif;
       font-weight: 700;
       font-size: 0.9rem;
     }
@@ -73,7 +73,7 @@
     .invite-lead { font-size: 1rem; color: var(--text-muted); padding-top: 14px; }
 
     .boy-name {
-      font-family: 'Frank Ruhl Libre', serif;
+      font-family: 'Assistant', sans-serif;
       font-size: 2.6rem;
       font-weight: 700;
       line-height: 1.1;
@@ -97,7 +97,7 @@
 
     /* RSVP */
     .rsvp-title {
-      font-family: 'Frank Ruhl Libre', serif;
+      font-family: 'Assistant', sans-serif;
       font-size: 1.35rem;
       text-align: center;
       margin-bottom: 8px;
@@ -193,9 +193,26 @@
     .thank-you-box { display: none; text-align: center; padding: 8px 4px; }
 
     .thank-you-box h3 {
-      font-family: 'Frank Ruhl Libre', serif;
+      font-family: 'Assistant', sans-serif;
       font-size: 1.5rem;
       margin-bottom: 6px;
+    }
+
+    .form-error { color: #8E0000; font-size: 0.9rem; text-align: center; margin-top: 6px; min-height: 1em; }
+    .submit-btn:disabled { opacity: 0.7; cursor: wait; }
+
+    .cal-btn {
+      width: 100%;
+      padding: 13px;
+      margin-top: 12px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent-gold) 0%, var(--accent-gold-dark) 100%);
+      color: #FFFFFF;
+      font-family: inherit;
+      font-size: 1.05rem;
+      font-weight: 700;
+      cursor: pointer;
     }
 
     .whatsapp-direct-btn {
@@ -334,6 +351,10 @@
           </div>
 
           <div class="form-group">
+            <input type="tel" id="guest-phone" class="form-input" placeholder="טלפון נייד (רשות)" />
+          </div>
+
+          <div class="form-group">
             <div class="status-options">
               <button type="button" id="btn-yes" class="status-btn active-yes" onclick="setStatus('מגיע/ה בשמחה')">✓ מגיעים בשמחה</button>
               <button type="button" id="btn-no" class="status-btn" onclick="setStatus('לצערי לא אוכל להגיע')">✕ לא נוכל להגיע</button>
@@ -355,16 +376,17 @@
             <textarea id="guest-blessing" class="form-textarea" rows="2" placeholder="ברכה לאיתי (רשות)"></textarea>
           </div>
 
-          <button type="submit" class="submit-btn">שליחת אישור הגעה בוואטסאפ</button>
+          <button type="submit" id="submit-btn" class="submit-btn">שליחת אישור הגעה</button>
+          <p id="form-error" class="form-error"></p>
         </form>
       </div>
 
       <div id="thank-you-box" class="thank-you-box">
-        <h3>תודה רבה! 🎉</h3>
+        <h3 id="thank-you-title">תודה רבה! 🎉</h3>
         <p id="thank-you-summary"></p>
-        <a id="wa-fallback-link" href="#" target="_blank" rel="noopener" class="whatsapp-direct-btn">💬 פתיחת וואטסאפ לשליחת האישור</a>
+        <button type="button" id="thank-you-cal" class="cal-btn" onclick="downloadCalendar()">📅 הוספה ליומן</button>
         <div style="margin-top: 10px;">
-          <button type="button" class="btn-outline" onclick="resetForm()">עריכת פרטים / שליחה נוספת</button>
+          <button type="button" class="btn-outline" onclick="resetForm()">עדכון פרטים</button>
         </div>
       </div>
     </div>
@@ -403,7 +425,7 @@
   <div id="toast" class="toast"></div>
 
   <script>
-    const TARGET_PHONE = "972532320777";
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbz5Mb79R1SUyX4GYvl-Fml8ju11bBrIORl-ElfoJKEJERDfgISct6H5UAaxo1YwcYLU/exec";
     let attendanceStatus = "מגיע/ה בשמחה";
     let guestCount = 1;
 
@@ -443,31 +465,46 @@
       document.getElementById("guest-count").textContent = guestCount;
     }
 
-    function handleSubmit(e) {
+    async function handleSubmit(e) {
       e.preventDefault();
       const name = document.getElementById("guest-name").value.trim();
+      const phone = document.getElementById("guest-phone").value.trim();
       const blessing = document.getElementById("guest-blessing").value.trim();
       if (!name) return;
 
       const isComing = attendanceStatus === "מגיע/ה בשמחה";
-      const lines = [
-        "*אישור הגעה - בר המצווה של איתי אביטבול* 🎉",
-        `👤 *שם:* ${name}`,
-        `📌 *סטטוס:* ${attendanceStatus}`,
-        isComing ? `👥 *כמות אנשים:* ${guestCount}` : null,
-        blessing ? `💌 *ברכה לאיתי:* ${blessing}` : null
-      ].filter(Boolean);
+      const btn = document.getElementById("submit-btn");
+      const err = document.getElementById("form-error");
+      err.textContent = "";
+      btn.disabled = true;
+      btn.textContent = "שולח...";
 
-      const waUrl = `https://wa.me/${TARGET_PHONE}?text=${encodeURIComponent(lines.join("\n"))}`;
+      try {
+        await fetch(SCRIPT_URL, {
+          method: "POST",
+          mode: "no-cors",
+          body: new URLSearchParams({
+            name, phone, blessing,
+            status: isComing ? "מגיע" : "לא מגיע",
+            count: isComing ? String(guestCount) : "0"
+          })
+        });
+      } catch (ex) {
+        btn.disabled = false;
+        btn.textContent = "שליחת אישור הגעה";
+        err.textContent = "השליחה לא הצליחה, בדקו חיבור לאינטרנט ונסו שוב.";
+        return;
+      }
 
+      btn.disabled = false;
+      btn.textContent = "שליחת אישור הגעה";
+      document.getElementById("thank-you-title").textContent = isComing ? "תודה רבה, נתראה בשמחה! 🎉" : "תודה על העדכון 💛";
       document.getElementById("thank-you-summary").textContent = isComing
-        ? `רשמנו את ${name} (${guestCount} אנשים). לחצו על הכפתור הירוק כדי להשלים את השליחה בוואטסאפ.`
-        : `תודה על העדכון, ${name}. לחצו על הכפתור הירוק לשליחת ההודעה למשפחה.`;
-
-      document.getElementById("wa-fallback-link").href = waUrl;
+        ? `האישור של ${name} (${guestCount} ${guestCount === 1 ? "אדם" : "אנשים"}) התקבל. מחכים לראותכם ב-24.12!`
+        : `${name}, קיבלנו את העדכון. תודה שהודעתם.`;
+      document.getElementById("thank-you-cal").style.display = isComing ? "block" : "none";
       document.getElementById("form-container").style.display = "none";
       document.getElementById("thank-you-box").style.display = "block";
-      window.open(waUrl, "_blank");
     }
 
     function resetForm() {
