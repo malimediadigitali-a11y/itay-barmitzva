@@ -528,25 +528,23 @@
     function closeModal() { document.getElementById("inv-modal").style.display = "none"; }
 
     function downloadCalendar() {
-      const ics = [
-        "BEGIN:VCALENDAR",
-        "VERSION:2.0",
-        "PRODID:-//Itay Bar Mitzva//HE",
-        "BEGIN:VEVENT",
-        "DTSTART:20261224T080000Z",
-        "DTEND:20261224T150000Z",
-        "SUMMARY:בר המצווה של איתי אביטבול",
-        "LOCATION:אולמי Opa, צומת סילבר, אשקלון",
-        "END:VEVENT",
-        "END:VCALENDAR"
-      ].join("\n");
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar;charset=utf-8" }));
-      link.download = "itay-bar-mitzva.ics";
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      showToast("קובץ האירוע הורד ליומן!");
+      const ua = navigator.userAgent || "";
+      const isApple = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && "ontouchend" in document);
+      if (isApple) {
+        // iPhone: opening a hosted .ics shows the "Add to Calendar" screen
+        window.location.href = "itay-bar-mitzva.ics";
+        return;
+      }
+      // Android / computer: open Google Calendar with the event filled in
+      const params = new URLSearchParams({
+        action: "TEMPLATE",
+        text: "בר המצווה של איתי אביטבול",
+        dates: "20261224T080000Z/20261224T150000Z",
+        location: "אולמי Opa, צומת סילבר, אשקלון",
+        details: "נשמח לראותכם! הזמנה ואישור הגעה: https://malimediadigitali-a11y.github.io/itay-barmitzva/",
+        ctz: "Asia/Jerusalem"
+      });
+      window.open("https://calendar.google.com/calendar/render?" + params.toString(), "_blank");
     }
   </script>
 </body>
