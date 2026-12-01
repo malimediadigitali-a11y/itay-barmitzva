@@ -312,6 +312,10 @@
       cursor: pointer;
     }
 
+    .cal-choice { padding: 18px 16px; text-align: center; }
+    .cal-choice h3 { font-size: 1.2rem; margin-bottom: 4px; }
+    .cal-hint { font-size: 0.85rem; color: var(--text-muted); margin-top: 10px; }
+
     .toast {
       position: fixed;
       bottom: 20px;
@@ -419,6 +423,16 @@
     <div class="modal-content" onclick="event.stopPropagation()">
       <button type="button" class="close-modal" onclick="closeModal()">✕</button>
       <img src="invitation.jpg" alt="הזמנה לבר המצווה של איתי" />
+    </div>
+  </div>
+
+  <!-- Calendar choice (iPhone) -->
+  <div id="cal-modal" class="modal" onclick="this.style.display='none'">
+    <div class="modal-content cal-choice" onclick="event.stopPropagation()">
+      <h3>לאיזה יומן להוסיף?</h3>
+      <button type="button" class="cal-btn" onclick="openAppleCalendar()">📅 יומן האייפון</button>
+      <button type="button" class="cal-btn" onclick="openGoogleCalendar()">📆 יומן גוגל</button>
+      <p class="cal-hint">ביומן האייפון: במסך שנפתח לחצו "הוסף הכל" ואז "סיום". האירוע יופיע ב-24 בדצמבר.</p>
     </div>
   </div>
 
@@ -531,10 +545,20 @@
       const ua = navigator.userAgent || "";
       const isApple = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && "ontouchend" in document);
       if (isApple) {
-        // iPhone: opening a hosted .ics shows the "Add to Calendar" screen
-        window.location.href = "itay-bar-mitzva.ics";
+        // iPhone: let the guest pick Apple Calendar or Google Calendar
+        document.getElementById("cal-modal").style.display = "flex";
         return;
       }
+      openGoogleCalendar();
+    }
+
+    function openAppleCalendar() {
+      document.getElementById("cal-modal").style.display = "none";
+      window.location.href = "itay-bar-mitzva.ics";
+    }
+
+    function openGoogleCalendar() {
+      document.getElementById("cal-modal").style.display = "none";
       // Android / computer: open Google Calendar with the event filled in
       const params = new URLSearchParams({
         action: "TEMPLATE",
